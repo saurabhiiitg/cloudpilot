@@ -4,6 +4,22 @@
 
 ---
 
+## Live UI Preview
+
+### Overview Dashboard
+![CloudPilot Overview Dashboard](frontend/public/screenshots/Home.jpeg)
+
+### Infrastructure Management
+![CloudPilot Infrastructure Management](frontend/public/screenshots/infra.jpeg)
+
+### Projects & Repositories
+![CloudPilot Projects](frontend/public/screenshots/Projects.jpeg)
+
+### New Deployment Wizard
+![CloudPilot New Deployment Wizard](frontend/public/screenshots/new_deployment.jpeg)
+
+---
+
 ## What CloudPilot Does
 
 1. **GitHub Integration & Auto-Deploy Webhooks**
