@@ -1,0 +1,26 @@
+{
+  "name": "cloudpilot-worker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CloudPilot Deployment Worker (Docker Engine, Git, Terraform, AWS ECS/ECR)",
+  "main": "dist/worker.js",
+  "scripts": {
+    "dev": "tsx watch src/worker.ts",
+    "build": "tsc",
+    "start": "node dist/worker.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-ecr": "^3.700.0",
+    "@aws-sdk/client-ecs": "^3.700.0",
+    "@prisma/client": "^6.1.0",
+    "bullmq": "^5.34.3",
+    "dotenv": "^16.4.7",
+    "ioredis": "^5.4.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "prisma": "^6.1.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

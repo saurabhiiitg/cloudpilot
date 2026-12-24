@@ -1,0 +1,279 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum CloudProviderType {
+  LOCAL_DOCKER
+  AWS_ECS
+  AZURE_CONTAINER_APPS
+  GCP_CLOUD_RUN
+}
+
+enum DeploymentStatus {
+  QUEUED
+  CLONING
+  BUILDING
+  PUSHING_IMAGE
+  PROVISIONING
+  DEPLOYING
+  RUNNING
+  FAILED
+  CANCELLED
+}
+
+enum EnvironmentType {
+  DEVELOPMENT
+  STAGING
+  PRODUCTION
+}
+
+enum FrameworkType {
+  NODEJS
+  REACT
+  NEXTJS
+  PYTHON
+  STATIC
+  DOCKERFILE
+  UNKNOWN
+}
+
+enum LogLevel {
+  INFO
+  WARN
+  ERROR
+  DEBUG
+  SUCCESS
+}
+
+model User {
+  id                   String            @id @default(cuid())
+  email                String            @unique
+  name                 String
+  passwordHash         String?
+  avatarUrl            String?
+  themePreference      String            @default("dark")
+  defaultProvider      CloudProviderType @default(LOCAL_DOCKER)
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  githubAccount        GitHubAccount?
+  projects             Project[]
+  repositories         Repository[]
+  cloudCredentials     CloudCredential[]
+  deployments          Deployment[]
+
+  @@index([email])
+}
+
+model GitHubAccount {
+  id                   String   @id @default(cuid())
+  userId               String   @unique
+  githubId             String   @unique
+  username             String
+  email                String?
+  avatarUrl            String?
+  accessTokenEncrypted String
+  scopes               String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([username])
+}
+
+model Repository {
+  id                     String   @id @default(cuid())
+  userId                 String
+  githubRepoId           Int
+  name                   String
+  fullName               String
+  owner                  String
+  private                Boolean  @default(false)
+  defaultBranch          String   @default("main")
+  cloneUrl               String
+  htmlUrl                String
+  description            String?
+  language               String?
+  webhookId              Int?
+  webhookSecretEncrypted String?
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  user                   User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projects               Project[]
+
+  @@unique([userId, githubRepoId])
+  @@index([fullName])
+}
+
+model Project {
+  id                   String            @id @default(cuid())
+  userId               String
+  repositoryId         String?
+  name                 String
+  slug                 String
+  description          String?
+  framework            FrameworkType     @default(UNKNOWN)
+  defaultBranch        String            @default("main")
+  rootDirectory        String            @default(".")
+  buildCommand         String?
+  startCommand         String?
+  dockerfilePath       String            @default("Dockerfile")
+  port                 Int               @default(3000)
+  defaultProvider      CloudProviderType @default(LOCAL_DOCKER)
+  autoDeploy           Boolean           @default(false)
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  user                 User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  repository           Repository?               @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
+  deployments          Deployment[]
+  configurations       DeploymentConfiguration[]
+  envVars              EnvironmentVariable[]
+  infrastructure       InfrastructureResource[]
+
+  @@unique([userId, slug])
+  @@index([userId])
+  @@index([repositoryId])
+}
+
+model CloudCredential {
+  id                   String            @id @default(cuid())
+  userId               String
+  provider             CloudProviderType
+  name                 String
+  region               String            @default("us-east-1")
+  encryptedCredentials String
+  isValid              Boolean           @default(false)
+  lastValidatedAt      DateTime?
+  validationMessage    String?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  user                 User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, provider])
+}
+
+model DeploymentConfiguration {
+  id                   String            @id @default(cuid())
+  projectId            String
+  version              Int
+  environment          EnvironmentType   @default(PRODUCTION)
+  provider             CloudProviderType @default(LOCAL_DOCKER)
+  branch               String
+  commitSha            String?
+  buildCommand         String?
+  startCommand         String?
+  dockerfilePath       String            @default("Dockerfile")
+  generatedDockerfile  String?
+  port                 Int               @default(3000)
+  cpu                  String            @default("256")
+  memory               String            @default("512")
+  region               String            @default("local")
+  envSnapshotEncrypted String?
+  createdAt            DateTime          @default(now())
+
+  project              Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  deployments          Deployment[]
+
+  @@unique([projectId, version])
+  @@index([projectId])
+}
+
+model Deployment {
+  id                   String            @id @default(cuid())
+  projectId            String
+  userId               String
+  configurationId      String
+  provider             CloudProviderType
+  environment          EnvironmentType   @default(PRODUCTION)
+  status               DeploymentStatus  @default(QUEUED)
+  branch               String
+  commitSha            String?
+  commitMessage        String?
+  commitAuthor         String?
+  imageTag             String?
+  imageDigest          String?
+  containerId          String?
+  containerName        String?
+  port                 Int?
+  url                  String?
+  buildDurationMs      Int?
+  errorMessage         String?
+  isRollback           Boolean           @default(false)
+  rolledBackFromId     String?
+  infrastructureMeta   Json?
+  startedAt            DateTime?
+  finishedAt           DateTime?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  project              Project                 @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user                 User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  configuration        DeploymentConfiguration @relation(fields: [configurationId], references: [id], onDelete: Cascade)
+  logs                 DeploymentLog[]
+  resources            InfrastructureResource[]
+
+  @@index([projectId, createdAt(sort: Desc)])
+  @@index([userId, status])
+  @@index([status])
+}
+
+model DeploymentLog {
+  id                   String   @id @default(cuid())
+  deploymentId         String
+  level                LogLevel @default(INFO)
+  stage                String   @default("SYSTEM")
+  message              String
+  timestamp            DateTime @default(now())
+
+  deployment           Deployment @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
+
+  @@index([deploymentId, timestamp])
+}
+
+model EnvironmentVariable {
+  id                   String          @id @default(cuid())
+  projectId            String
+  environment          EnvironmentType @default(DEVELOPMENT)
+  key                  String
+  valueEncrypted       String
+  isSecret             Boolean         @default(true)
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+
+  project              Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, environment, key])
+  @@index([projectId, environment])
+}
+
+model InfrastructureResource {
+  id                   String            @id @default(cuid())
+  projectId            String
+  deploymentId         String?
+  provider             CloudProviderType
+  resourceType         String
+  resourceId           String
+  name                 String
+  region               String            @default("local")
+  status               String            @default("ACTIVE")
+  cpuUsage             Float?
+  memoryUsage          Float?
+  metadata             Json?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  project              Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  deployment           Deployment?       @relation(fields: [deploymentId], references: [id], onDelete: SetNull)
+
+  @@index([projectId])
+  @@index([deploymentId])
+}
